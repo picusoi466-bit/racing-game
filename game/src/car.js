@@ -33,7 +33,9 @@ export function createCar(def, gridSlot, track) {
     // Lateral slide velocity, for drift feel.
     slide: 0,
     drifting: false,
+    braking: false,
     offTrack: false,
+    dust: [],
     lap: 0,
     nearestIndex: gridIndex,
     progress: gridIndex - track.count,
@@ -67,6 +69,15 @@ export function drawCar(ctx, car) {
   // Shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.30)';
   roundRect(ctx, -L / 2 + 3, -W / 2 + 4, L, W, 9);
+  ctx.fill();
+  // Headlight beams ahead of the nose.
+  ctx.fillStyle = 'rgba(255,240,170,0.13)';
+  ctx.beginPath();
+  ctx.moveTo(L / 2 - 6, -W * 0.28);
+  ctx.lineTo(L / 2 + 95, -W * 0.85);
+  ctx.lineTo(L / 2 + 95, W * 0.85);
+  ctx.lineTo(L / 2 - 6, W * 0.28);
+  ctx.closePath();
   ctx.fill();
   // Wheels.
   ctx.fillStyle = '#141414';
@@ -115,6 +126,12 @@ export function drawCar(ctx, car) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('1', -L * 0.32, 0);
+  }
+  // Brake lights glow red at the rear when braking.
+  if (car.braking) {
+    ctx.fillStyle = 'rgba(255,40,40,0.95)';
+    ctx.fillRect(-L / 2 - 2, -W / 2 + 2, 5, 7);
+    ctx.fillRect(-L / 2 - 2, W / 2 - 9, 5, 7);
   }
   ctx.restore();
 }

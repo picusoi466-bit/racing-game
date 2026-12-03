@@ -84,8 +84,8 @@ export function drawHud(ctx, canvas, state) {
 
   ctx.textBaseline = 'alphabetic';
 
-  // Top-left: lap counter + race timer + best lap.
-  panel(ctx, 16, 14, 250, 108);
+  // Top-left: lap counter + race timer + best lap + last lap.
+  panel(ctx, 16, 14, 250, 132);
   ctx.fillStyle = '#ffd23d';
   ctx.font = 'bold 34px sans-serif';
   ctx.textAlign = 'left';
@@ -96,6 +96,9 @@ export function drawHud(ctx, canvas, state) {
   ctx.fillStyle = '#9fd8ff';
   ctx.font = '16px sans-serif';
   ctx.fillText(`BEST LAP ${formatTime(player.bestLapTime)}`, 32, 106);
+  ctx.fillStyle = '#c8ccd2';
+  ctx.font = '16px sans-serif';
+  ctx.fillText(`LAST LAP ${formatTime(player.lastLapTime)}`, 32, 128);
 
   // Top-centre: race position, big.
   panel(ctx, W / 2 - 95, 14, 190, 76);
@@ -144,6 +147,18 @@ export function drawHud(ctx, canvas, state) {
     const n = state.countdownValue;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(0, 0, W, H);
+    // Starting lights: red while waiting, green on GO.
+    for (let i = 0; i < 3; i++) {
+      const lx = W / 2 - 70 + i * 70;
+      const ly = H / 2 - 190;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 22, 0, Math.PI * 2);
+      ctx.fillStyle = n === 0 ? '#37d67a' : (i < n ? '#ff3b30' : '#3a3f46');
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.fillStyle = n === 0 ? '#37d67a' : '#ffd23d';
     ctx.font = 'bold 150px sans-serif';
     ctx.textAlign = 'center';
@@ -167,6 +182,14 @@ export function drawHud(ctx, canvas, state) {
   if (state.phase === 'finished') {
     ctx.fillStyle = 'rgba(8,10,16,0.78)';
     ctx.fillRect(0, 0, W, H);
+    // Confetti over the results.
+    const confettiColors = ['#ffd23d', '#ff4d6d', '#3da5ff', '#37d67a', '#ff8c2e', '#b26bff'];
+    for (let i = 0; i < 90; i++) {
+      const cxp = (i * 137.5) % W;
+      const cyp = (i * 89.3 + state.raceTime * 24) % H;
+      ctx.fillStyle = confettiColors[i % confettiColors.length];
+      ctx.fillRect(cxp, cyp, 9, 5);
+    }
     ctx.fillStyle = '#ffd23d';
     ctx.font = 'bold 64px sans-serif';
     ctx.textAlign = 'center';

@@ -9,6 +9,11 @@ road with a long start straight, two hairpins and a cliff-top straight above
 the sea. Six cars race 3 laps; out-brake the pack, drift the hairpins, mind
 the gravel, and take the chequered flag first.
 
+**v2:** denser trackside dressing — start gantry, grandstands, flag poles,
+floodlights and tyre stacks at the hairpins, sun and clouds, bushes and
+rocks — plus headlight beams, brake lights, off-track dust, a last-lap
+readout, countdown lights and finish-line confetti.
+
 ## How to play
 
 Serve the game and open it in a desktop browser:

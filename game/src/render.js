@@ -157,6 +157,14 @@ export function drawScene(ctx, canvas, state) {
   ctx.fillText('START', 0, 0);
   ctx.restore();
 
+  // Trackside furniture: start gantry, grandstands, flags, floodlights
+  // and tyre stacks at the hairpins.
+  drawStartGantry(ctx, track);
+  drawGrandstands(ctx, track);
+  drawFlagPoles(ctx, track);
+  drawFloodlights(ctx);
+  drawTyreStacks(ctx, track);
+
   // Trackside trees (deterministic scatter, kept off the asphalt).
   drawTrees(ctx, track);
 
@@ -172,6 +180,16 @@ export function drawScene(ctx, canvas, state) {
       ctx.moveTo(s.x3, s.y3);
       ctx.lineTo(s.x4, s.y4);
       ctx.stroke();
+    }
+  }
+
+  // Dust puffs kicked up off the asphalt.
+  for (const car of cars) {
+    for (const d of car.dust || []) {
+      ctx.fillStyle = `rgba(201,168,106,${0.45 * d.life})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, 6 + (1 - d.life) * 12, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -193,6 +211,10 @@ export function drawScene(ctx, canvas, state) {
   ctx.stroke();
 
   ctx.restore();
+
+  // Sun and drifting clouds, drawn in screen space so they read in every
+  // shot no matter where the camera sits.
+  drawSunAndClouds(ctx, W, H, camera);
 
   // Speed lines at the screen edges when the player is flat out.
   const playerSpeed = Math.abs(player.speed);
@@ -263,5 +285,207 @@ function drawTrees(ctx, track) {
     ctx.fill();
     ctx.fillStyle = '#5d4037';
     ctx.fillRect(x - 3, y + r * 0.6, 6, 10);
+  }
+  // Bushes and rocks for ground variety, same seeded scatter.
+  for (let i = 0; i < 70; i++) {
+    const x = rand() * GAME_CONFIG.worldWidth;
+    const y = trackTop + 120 + rand() * (GAME_CONFIG.worldHeight - trackTop - 180);
+    let minD = Infinity;
+    for (let j = 0; j < track.count; j += 12) {
+      const dx = track.centre[j].x - x;
+      const dy = track.centre[j].y - y;
+      const d = dx * dx + dy * dy;
+      if (d < minD) minD = d;
+    }
+    if (minD < (track.roadHalfWidth + 40) * (track.roadHalfWidth + 40)) continue;
+    if (rand() < 0.6) {
+      // Bush: dark green blob.
+      const r = 8 + rand() * 8;
+      ctx.fillStyle = '#1f5c2e';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Rock: grey lump with a lighter top.
+      const r = 7 + rand() * 9;
+      ctx.fillStyle = '#8d9299';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#a9adb3';
+      ctx.beginPath();
+      ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** Start/finish gantry: checkered posts and a beam over the line. */
+function drawStartGantry(ctx, track) {
+  const start = trackPointAt(track, track.startIndex);
+  const h = track.headings[track.startIndex];
+  const hw = track.roadHalfWidth + 10;
+  const nx = -Math.sin(h);
+  const ny = Math.cos(h);
+  // Posts at both road edges: stacked checkered squares.
+  for (const side of [-1, 1]) {
+    const px = start.x + nx * hw * side;
+    const py = start.y + ny * hw * side;
+    for (let k = 0; k < 5; k++) {
+      ctx.fillStyle = k % 2 === 0 ? '#111111' : '#ffffff';
+      ctx.fillRect(px - 7, py - 34 + k * 14, 14, 14);
+    }
+  }
+  // Beam across the road with the event name running along it.
+  ctx.save();
+  ctx.translate(start.x, start.y);
+  ctx.rotate(h);
+  ctx.fillStyle = '#16181d';
+  ctx.fillRect(-9, -hw, 18, hw * 2);
+  ctx.save();
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#ffd23d';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('CLIFFSIDE GRAND PRIX', 0, 0);
+  ctx.restore();
+  ctx.restore();
+}
+
+/** Grandstands hugging the infield side of the start straight. */
+function drawGrandstands(ctx, track) {
+  for (const off of [-200, -60, 80]) {
+    const i = track.startIndex + off;
+    const p = trackPointAt(track, i);
+    const h = track.headings[(i + track.count) % track.count];
+    // Infield normal (sin h, -cos h) points toward the circuit centre
+    // on the start straight.
+    const ix = Math.sin(h);
+    const iy = -Math.cos(h);
+    const cx = p.x + ix * (track.roadHalfWidth + 78);
+    const cy = p.y + iy * (track.roadHalfWidth + 78);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(h);
+    // Stand base + gold roof stripe.
+    ctx.fillStyle = '#23272e';
+    ctx.fillRect(-130, -34, 260, 68);
+    ctx.fillStyle = '#ffd23d';
+    ctx.fillRect(-130, -34, 260, 8);
+    // Seat rows: deterministic coloured dots (the crowd).
+    const palette = ['#ff4d6d', '#3da5ff', '#37d67a', '#ffd23d', '#ffffff', '#ff8c2e'];
+    for (let r = 0; r < 3; r++) {
+      for (let s = 0; s < 22; s++) {
+        ctx.fillStyle = palette[(r * 7 + s * 3) % palette.length];
+        ctx.fillRect(-118 + s * 11, -20 + r * 16, 7, 7);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+/** Flag poles waving along the outside of the start straight. */
+function drawFlagPoles(ctx, track) {
+  const colors = ['#ff4d6d', '#ffd23d', '#3da5ff', '#37d67a'];
+  for (let k = -240; k <= 140; k += 48) {
+    const i = track.startIndex + k;
+    const p = trackPointAt(track, i);
+    const h = track.headings[(i + track.count) % track.count];
+    // Outside normal (-sin h, cos h) points away from the circuit centre.
+    const ox = -Math.sin(h);
+    const oy = Math.cos(h);
+    const x = p.x + ox * (track.roadHalfWidth + 30);
+    const y = p.y + oy * (track.roadHalfWidth + 30);
+    ctx.strokeStyle = '#dfe3e8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - 34);
+    ctx.stroke();
+    ctx.fillStyle = colors[(((k / 48) % 4) + 4) % 4];
+    ctx.beginPath();
+    ctx.moveTo(x, y - 34);
+    ctx.lineTo(x + 20, y - 28);
+    ctx.lineTo(x, y - 22);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+/** Floodlight poles at the four corners of the circuit. */
+function drawFloodlights(ctx) {
+  for (const [x, y] of [[560, 820], [4920, 820], [560, 3520], [4920, 3520]]) {
+    ctx.strokeStyle = '#3c4148';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - 64);
+    ctx.stroke();
+    ctx.fillStyle = '#3c4148';
+    ctx.fillRect(x - 26, y - 70, 52, 8);
+    ctx.fillStyle = '#fff6c9';
+    for (const lx of [-18, 0, 18]) {
+      ctx.beginPath();
+      ctx.arc(x + lx, y - 66, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** Tyre stacks guarding the outside of the two hairpins. */
+function drawTyreStacks(ctx, track) {
+  const cx = GAME_CONFIG.worldWidth / 2;
+  const cy = GAME_CONFIG.worldHeight / 2;
+  for (const frac of [0.42, 0.88]) {
+    const idx = Math.floor(track.count * frac);
+    const p = track.centre[idx];
+    const h = track.headings[idx];
+    // Away from the circuit centre: the outside of the corner.
+    let dx = p.x - cx;
+    let dy = p.y - cy;
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len;
+    dy /= len;
+    for (const along of [-70, 0, 70]) {
+      const sx = p.x + dx * (track.roadHalfWidth + 34) + Math.cos(h) * along;
+      const sy = p.y + dy * (track.roadHalfWidth + 34) + Math.sin(h) * along;
+      for (let t = 0; t < 3; t++) {
+        ctx.fillStyle = t % 2 === 0 ? '#c22' : '#f5f5f5';
+        ctx.beginPath();
+        ctx.arc(sx, sy - t * 4, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#222222';
+        ctx.beginPath();
+        ctx.arc(sx, sy - t * 4, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+/** Sun and clouds in screen space so every shot has sky. */
+function drawSunAndClouds(ctx, W, H, camera) {
+  // Sun, top-right below the speed panel.
+  const sx = W - 300;
+  const sy = 190;
+  const glow = ctx.createRadialGradient(sx, sy, 8, sx, sy, 90);
+  glow.addColorStop(0, 'rgba(255,217,122,0.85)');
+  glow.addColorStop(1, 'rgba(255,217,122,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(sx - 90, sy - 90, 180, 180);
+  ctx.fillStyle = '#ffdf8a';
+  ctx.beginPath();
+  ctx.arc(sx, sy, 34, 0, Math.PI * 2);
+  ctx.fill();
+  // Clouds drift slowly with the camera for a hint of parallax.
+  const off = (camera.x * 0.06) % 400;
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const [cx, cy, s] of [[180, 90, 1], [560, 60, 0.7], [980, 110, 1.2], [300, 210, 0.8]]) {
+    const x = (((cx - off) % (W + 200)) + W + 200) % (W + 200) - 100;
+    ctx.beginPath();
+    ctx.ellipse(x, cy, 70 * s, 18 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 40 * s, cy + 6 * s, 48 * s, 14 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 }

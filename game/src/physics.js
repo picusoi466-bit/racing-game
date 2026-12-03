@@ -23,6 +23,16 @@ export function stepCarPhysics(car, input, track, dt) {
   // Where are we on the track, and are we on the asphalt?
   const near = nearestTrackPoint(track, car.x, car.y);
   car.offTrack = near.distance > track.roadHalfWidth + 6;
+  car.braking = input.brake > 0;
+  // Dust puffs when sliding around off the asphalt.
+  if (car.offTrack && Math.abs(car.speed) > 120) {
+    const bx = car.x - Math.cos(car.heading) * 16;
+    const by = car.y - Math.sin(car.heading) * 16;
+    car.dust.push({ x: bx, y: by, life: 1 });
+    if (car.dust.length > 40) car.dust.shift();
+  }
+  for (const d of car.dust) d.life -= dt * 1.3;
+  car.dust = car.dust.filter((d) => d.life > 0);
   const maxSpeed = car.offTrack ? cfg.offTrackMaxSpeed : car.topSpeed;
 
   // Longitudinal: accelerate, brake, reverse, drag.

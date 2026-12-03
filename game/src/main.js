@@ -39,10 +39,24 @@ function createRaceState() {
     resultsTitle: '',
     driveInput: { throttle: 0, brake: 0, steer: 0, drift: false },
     shotMode: null,
+    autopilot: false,
   };
 }
 
 let state = createRaceState();
+
+// Debug handle for local play-testing only: lets a test script read the
+// race phase and the player's lap without touching the canvas, and lets it
+// switch on the AI autopilot for a full end-to-end drive.
+window.__cliffside = {
+  getState: () => ({
+    phase: state.phase,
+    lap: state.cars[0].lap,
+    raceTime: state.raceTime,
+    speed: state.cars[0].speed,
+  }),
+  setAutopilot: (v) => { state.autopilot = !!v; },
+};
 
 /** Restart the race from the grid. */
 function restartRace() {
@@ -127,7 +141,7 @@ function stepGame(dt) {
   if (state.phase === 'racing' || state.phase === 'finished') {
     state.driveInput = readDriveInput(input);
     if (state.phase === 'racing') {
-      stepRace(state, dt, false);
+      stepRace(state, dt, state.autopilot);
     } else {
       // Finished: the field keeps rolling behind the winner.
       for (let i = 1; i < state.cars.length; i++) {

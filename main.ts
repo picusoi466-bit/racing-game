@@ -10,7 +10,7 @@
 // same bytes in /output, because it only copies files and builds the dossier
 // from them — no timestamps, no randomness, no network.
 
-import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -38,10 +38,34 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
+// Local gate: refuse to build a dossier when the screenshots break the
+// scorer's caps, so a bad frame is caught here instead of at submission.
+function checkScreenshots(): string[] {
+  const dir = join(here, 'screenshots');
+  if (!existsSync(dir)) return [];
+  const names = readdirSync(dir).filter((n) => /\.(jpe?g|png)$/i.test(n)).sort();
+  const problems: string[] = [];
+  if (names.length > caps.screenshots.max) {
+    problems.push(`${names.length} screenshots, cap is ${caps.screenshots.max}`);
+  }
+  for (const name of names) {
+    const size = statSync(join(dir, name)).size;
+    if (size > caps.screenshots.max_bytes) {
+      problems.push(`${name} is ${size} bytes, cap is ${caps.screenshots.max_bytes}`);
+    }
+  }
+  return problems;
+}
+
+const shotProblems = checkScreenshots();
+if (shotProblems.length > 0) {
+  console.error(`main.ts: screenshots break the caps: ${shotProblems.join('; ')}`);
+  process.exitCode = 1;
+}
+
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-} catch (err) {
-  if (err instanceof DossierError) {
+} catch (err) {  if (err instanceof DossierError) {
     console.error(`main.ts: no dossier.json written: ${err.message}`);
     process.exitCode = 1;
   } else {
@@ -52,7 +76,12 @@ try {
 // A one-line summary on stdout so a local run shows what was handed in
 // (the grader keeps the run's output; the dossier itself is the entry).
 const dossierBytes = statSync(join(out, 'dossier.json')).size;
+const shotDir = join(here, 'screenshots');
+const shotNames = existsSync(shotDir)
+  ? readdirSync(shotDir).filter((n) => /\.(jpe?g|png)$/i.test(n)).sort()
+  : [];
+const shotBytes = shotNames.reduce((sum, n) => sum + statSync(join(shotDir, n)).size, 0);
 console.log(
   `main.ts: wrote ${join(out, 'dossier.json')} (${dossierBytes.toLocaleString('en-US')} bytes) ` +
-    `from game/ and ${existsSync(join(here, 'screenshots')) ? 'screenshots/' : 'no screenshots/'}`,
+    `from game/ and ${shotNames.length} screenshot(s) (${shotBytes.toLocaleString('en-US')} bytes)`,
 );
